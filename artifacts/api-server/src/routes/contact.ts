@@ -1,37 +1,24 @@
 import { Router, type IRouter } from "express";
-import { db } from "@workspace/db";
-import { contactMessagesTable } from "@workspace/db";
+import { db, contactMessagesTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
 router.post("/contact", async (req, res) => {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!name || name.length > 100 || !emailPattern.test(email) || email.length > 255 || !message || message.length > 10000) {
+    return res.status(400).json({ success: false, message: "Please provide a valid name, email, and message." });
+  }
+
   try {
-    const { name, email, message } = req.body;
-
-    if (!name || !email || !message) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required.",
-      });
-    }
-
-    await db.insert(contactMessagesTable).values({
-      name,
-      email,
-      message,
-    });
-
-    return res.json({
-      success: true,
-      message: "Message sent successfully.",
-    });
+    await db.insert(contactMessagesTable).values({ name, email, message });
+    return res.json({ success: true, message: "Message sent successfully." });
   } catch (error) {
-    console.error("Contact form error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to send message.",
-    });
+    req.log.error({ err: error }, "Contact form error");
+    return res.status(500).json({ success: false, message: "Failed to send message." });
   }
 });
 
